@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图书推荐系统 · FastAPI</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", system-ui, sans-serif; background: #f5f7f6; color: #1a1b1c; padding: 28px 16px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: #6b7280; font-size: 13px; margin-bottom: 22px; }
+  .card { background: #fff; border: 1px solid #e4e3dd; border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  input { flex: 1; min-width: 140px; padding: 9px 12px; border: 1px solid #c9d6cf; border-radius: 7px; font-size: 14px; }
+  button { background: #2f6b4f; color: #fff; border: 0; padding: 9px 20px; border-radius: 7px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #3a7f5f; }
+  button.alt { background: #fff; color: #2f6b4f; border: 1px solid #2f6b4f; }
+  button.alt:hover { background: #eaf2ed; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eef2ef; }
+  th { color: #6b7280; font-weight: 600; font-size: 12px; }
+  .score { font-family: Consolas, monospace; font-weight: 700; color: #2f6b4f; }
+  .tag { display: inline-block; background: #e6f1eb; color: #1b5e45; border-radius: 4px; padding: 1px 7px; font-size: 12px; }
+  .muted { color: #8a9a92; font-size: 13px; }
+  pre { background: #f8f9fa; border-radius: 6px; padding: 12px; font-size: 12px; overflow: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>图书推荐系统</h1>
+  <div class="sub">FastAPI 后端 · MySQL 数据 · 41 本书 / 58 用户</div>
+
+  <div class="card">
+    <div class="row">
+      <input id="uid" type="number" value="55" placeholder="用户ID（如 55）">
+      <button onclick="loadCf()">协同过滤推荐</button>
+      <button class="alt" onclick="loadPopular()">热门推荐</button>
+    </div>
+    <div id="status" class="muted">输入用户 ID，点上面的按钮</div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none">
+    <div id="resultTitle" style="font-weight:600;margin-bottom:10px"></div>
+    <div id="resultBody"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+async function call(url) {
+  const t0 = performance.now();
+  const r = await fetch(url);
+  const ms = Math.round(performance.now() - t0);
+  const data = await r.json();
+  return { ok: r.ok, status: r.status, data, ms };
+}
+
+async function loadCf() {
+  const uid = $('uid').value.trim();
+  if (!uid) { $('status').textContent = '请先输入用户ID'; return; }
+  $('status').textContent = '查询中…';
+  try {
+    const { ok, status, data, ms } = await call(`/recommend/cf/${encodeURIComponent(uid)}?top_k=10`);
+    if (!ok) {
+      $('status').textContent = `接口返回 ${status}`;
+      $('resultCard').style.display = 'block';
+      $('resultTitle').textContent = '协同过滤';
+      $('resultBody').innerHTML = `<div class="muted">${esc(data.detail || JSON.stringify(data))}</div>`;
+      return;
+    }
+    $('status').textContent = `完成 · ${ms} ms · 返回 ${data.count} 条`;
+    renderRecommend('协同过滤（Jaccard 相似度）', data, ms);
+  } catch (e) {
+    $('status').textContent = '请求失败：' + e;
+  }
+}
+
+async function loadPopular() {
+  $('status').textContent = '查询中…';
+  try {
+    const { ok, status, data, ms } = await call('/recommend/popular?top_k=10');
+    if (!ok) { $('status').textContent = `接口返回 ${status}`; return; }
+    $('status').textContent = `完成 · ${ms} ms · 返回 ${data.count} 条`;
+    renderRecommend('热门推荐（销量排序）', data, ms);
+  } catch (e) {
+    $('status').textContent = '请求失败：' + e;
+  }
+}
+
+function renderRecommend(title, data, ms) {
+  $('resultCard').style.display = 'block';
+  $('resultTitle').innerHTML = `${esc(title)} <span class="tag">${esc(data.algorithm)}</span> <span class="muted">· ${ms} ms</span>`;
+  if (!data.recommendations || !data.recommendations.length) {
+    $('resultBody').innerHTML = '<div class="muted">没有推荐结果</div>';
+    return;
+  }
+  let html = '<table><thead><tr><th style="width:40px">#</th><th>书名</th><th style="width:90px">分数</th></tr></thead><tbody>';
+  data.recommendations.forEach((b, i) => {
+    html += `<tr><td>${i + 1}</td><td>${esc(b.name)}</td><td class="score">${Number(b.score).toFixed(3)}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  $('resultBody').innerHTML = html;
+}
+</script>
+</body>
+</html>
