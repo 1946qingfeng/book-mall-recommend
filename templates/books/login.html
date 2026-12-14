@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>用户登录</title>
+</head>
+<body>
+    <h2>用户登录</h2>
+    
+    <!-- 显示错误信息 -->
+    {% if form.non_field_errors %}
+        <div style="color: red;">
+            {% for error in form.non_field_errors %}
+                <p>{{ error }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+    
+    <!-- 关键：method 必须是 "post" -->
+    <form method="post" action="{% url 'login' %}">
+        {% csrf_token %}
+        
+        <div>
+            <label for="id_username">用户名：</label>
+            <input type="text" name="username" id="id_username" required>
+        </div>
+        
+        <div>
+            <label for="id_password">密码：</label>
+            <input type="password" name="password" id="id_password" required>
+        </div>
+        
+        <!-- 关键：button 类型必须是 submit -->
+        <button type="submit">登录</button>
+    </form>
+    
+    <p><a href="{% url 'register' %}">还没有账号？去注册</a></p>
+</body>
+</html>

@@ -1,0 +1,452 @@
+{% extends 'books/base.html' %}
+{% load static %}
+
+{% block title %}首页 - 书购买商城{% endblock %}
+
+{% block content %}
+<!-- 顶部横幅广告 -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="bg-primary text-white p-4 rounded-3 text-center" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <h2 class="mb-2"><i class="fas fa-gift"></i> 新用户专享优惠</h2>
+            <p class="mb-0">注册即送 <strong>¥50</strong> 优惠券，首单立减 <strong>¥20</strong></p>
+            {% if not user.is_authenticated %}
+            <a href="{% url 'register' %}" class="btn btn-light mt-2">立即注册 <i class="fas fa-arrow-right"></i></a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 搜索和分类区域 -->
+<div class="row mb-4 align-items-center">
+    <div class="col-md-5">
+        <div class="search-box-wrapper position-relative">
+            <form action="" method="GET" class="d-flex search-box" id="searchForm">
+                <input type="text" name="keyword" id="searchInput"
+                       class="form-control" placeholder="搜索书籍名称、作者..."
+                       value="{{ keyword|default:'' }}" autocomplete="off">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-search"></i> 搜索
+                </button>
+            </form>
+            <!-- 搜索建议下拉 -->
+            <div id="searchSuggestions" class="list-group position-absolute w-100"
+                 style="display:none; z-index:1000; max-height:300px; overflow-y:auto;
+                        border-radius:0 0 10px 10px; box-shadow:0 5px 15px rgba(0,0,0,0.15);
+                        background:white; border:1px solid #ddd; border-top:none;">
+            </div>
+        </div>
+    </div>
+    <div class="col-md-7 text-md-end mt-2 mt-md-0">
+        <span class="text-muted">
+            <i class="fas fa-book"></i> 共找到 <strong class="text-primary">{{ book_list|length }}</strong> 本书
+            {% if keyword %}，关键词：<span class="badge bg-info">{{ keyword }}</span>{% endif %}
+            {% if cid %}，分类：<span class="badge bg-success">{{ category_name|default:'' }}</span>{% endif %}
+        </span>
+    </div>
+</div>
+
+<!-- 分类筛选 -->
+<div class="category-filter">
+    <a href="?{% if keyword %}keyword={{ keyword }}&{% endif %}" class="btn {% if not cid %}btn-primary{% else %}btn-outline-primary{% endif %}">
+        <i class="fas fa-th-list"></i> 全部分类
+    </a>
+    {% for cat in category_list %}
+    <a href="?{% if keyword %}keyword={{ keyword }}&{% endif %}cid={{ cat.id }}"
+       class="btn {% if cid == cat.id|stringformat:'s' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+        <i class="fas fa-{{ cat.icon|default:'book' }}"></i> {{ cat.name }}
+    </a>
+    {% endfor %}
+</div>
+
+<!-- 书籍列表 -->
+<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+    {% for book in book_list %}
+    <div class="col">
+        <div class="card book-card">
+            <!-- 收藏按钮 -->
+            <button class="favorite-btn" onclick="toggleFavorite({{ book.id }}, $(this))"
+                    data-book-id="{{ book.id }}">
+                <i class="far fa-heart"></i>
+            </button>
+
+            <!-- 特价标签 -->
+            {% if book.discount < 0.8 %}
+            <span class="flash-sale-tag"><i class="fas fa-bolt"></i> {{ book.discount|floatformat:0 }}折</span>
+            {% endif %}
+
+            <!-- 书籍封面 -->
+            {% if book.cover %}
+            <img src="{{ book.cover.url }}" class="card-img-top" alt="{{ book.name }}">
+            {% else %}
+            <img src="https://picsum.photos/seed/{{ book.id }}/300/400" class="card-img-top" alt="{{ book.name }}">
+            {% endif %}
+
+            <div class="card-body">
+                <!-- 分类 -->
+                <div class="mb-2">
+                    <span class="category-badge">
+                        <i class="fas fa-folder"></i> {{ book.category.name }}
+                    </span>
+                    <!-- 评分 -->
+                    <span class="float-end star-rating small">
+                        {% with avg_rating=book.get_average_rating %}
+                        {% if avg_rating > 0 %}
+                            {% for i in "12345"|make_list %}
+                                {% if forloop.counter <= avg_rating %}
+                                <i class="fas fa-star"></i>
+                                {% elif forloop.counter|add:"-1" < avg_rating %}
+                                <i class="fas fa-star-half-alt"></i>
+                                {% else %}
+                                <i class="far fa-star"></i>
+                                {% endif %}
+                            {% endfor %}
+                            <span class="text-muted">({{ book.get_review_count }})</span>
+                        {% else %}
+                            <span class="text-muted">暂无评价</span>
+                        {% endif %}
+                        {% endwith %}
+                    </span>
+                </div>
+
+                <!-- 书名 -->
+                <h6 class="book-title">
+                    <a href="{% url 'book_detail' book.id %}" class="text-decoration-none text-dark">
+                        {{ book.name }}
+                    </a>
+                </h6>
+
+                <!-- 作者 -->
+                {% if book.author %}
+                <p class="text-muted small mb-2">
+                    <i class="fas fa-user-edit"></i> {{ book.author }}
+                </p>
+                {% endif %}
+
+                <!-- 价格 -->
+                <div class="mb-2">
+                    <span class="book-price">¥{{ book.real_price|floatformat:2 }}</span>
+                    {% if book.original_price %}
+                    <span class="book-original-price">¥{{ book.original_price|floatformat:2 }}</span>
+                    {% endif %}
+                    {% if book.discount < 1.0 %}
+                    <span class="book-discount">{{ book.discount|floatformat:0 }}折</span>
+                    {% endif %}
+                </div>
+
+                <!-- 库存 -->
+                <div class="book-stock mb-2">
+                    <i class="fas fa-box"></i> 库存：
+                    {% if book.stock <= 0 %}
+                    <span class="text-danger"><i class="fas fa-times-circle"></i> 已售罄</span>
+                    {% elif book.stock <= book.warning_stock %}
+                    <span class="low-stock"><i class="fas fa-exclamation-circle"></i> 仅剩 {{ book.stock }} 本</span>
+                    {% else %}
+                    <span><i class="fas fa-check-circle text-success"></i> {{ book.stock }} 本</span>
+                    {% endif %}
+                </div>
+
+                <!-- 销量 -->
+                <div class="text-muted small mb-2">
+                    <i class="fas fa-shopping-bag"></i> 已售 {{ book.sales_count }} 件
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="d-flex gap-1">
+                    <a href="{% url 'book_detail' book.id %}" class="btn btn-outline-secondary btn-sm flex-grow-1">
+                        <i class="fas fa-eye"></i> 详情
+                    </a>
+                    {% if book.stock > 0 %}
+                    <button onclick="addToCart({{ book.id }})" class="btn btn-add-cart btn-sm flex-grow-1">
+                        <i class="fas fa-cart-plus"></i> 加入购物车
+                    </button>
+                    {% else %}
+                    <button class="btn btn-secondary btn-sm flex-grow-1" disabled>
+                        <i class="fas fa-times"></i> 已售罄
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12 text-center py-5">
+        <i class="fas fa-search fa-4x text-muted mb-3"></i>
+        <h4>未找到相关书籍</h4>
+        <p class="text-muted">尝试调整搜索关键词或分类</p>
+        <a href="{% url 'index' %}" class="btn btn-primary">返回首页</a>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- CSRF Token (用于AJAX) -->
+{% csrf_token %}
+
+<!-- 加载更多（如果启用分页） -->
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav aria-label="Page navigation" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if keyword %}&keyword={{ keyword }}{% endif %}{% if cid %}&cid={{ cid }}{% endif %}">
+                <i class="fas fa-chevron-left"></i> 上一页
+            </a>
+        </li>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ num }}{% if keyword %}&keyword={{ keyword }}{% endif %}{% if cid %}&cid={{ cid }}{% endif %}">
+                    {{ num }}
+                </a>
+            </li>
+            {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if keyword %}&keyword={{ keyword }}{% endif %}{% if cid %}&cid={{ cid }}{% endif %}">
+                下一页 <i class="fas fa-chevron-right"></i>
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ============ 搜索建议功能 ============
+let searchTimeout;
+let selectedIndex = -1;
+
+$('#searchInput').on('input', function() {
+    const keyword = $(this).val().trim();
+    const suggestionsDiv = $('#searchSuggestions');
+
+    // 清除之前的定时器
+    clearTimeout(searchTimeout);
+
+    if (keyword.length < 2) {
+        suggestionsDiv.hide();
+        return;
+    }
+
+    // 防抖：延迟500ms发送请求
+    searchTimeout = setTimeout(function() {
+        $.ajax({
+            url: '/search_suggestions/',
+            method: 'GET',
+            data: { keyword: keyword },
+            success: function(response) {
+                const suggestions = response.suggestions || [];
+                if (suggestions.length > 0) {
+                    let html = suggestions.map(function(s) {
+                        return `<a href="#" class="list-group-item list-group-item-action suggestion-item">
+                                    <i class="fas fa-search text-muted me-2"></i> ${s}
+                                </a>`;
+                    }).join('');
+
+                    html += `<a href="#" class="list-group-item list-group-item-action suggestion-item text-primary" id="searchAllBtn">
+                                <i class="fas fa-arrow-right me-2"></i> 搜索全部 "${keyword}"
+                            </a>`;
+
+                    suggestionsDiv.html(html).show();
+                } else {
+                    suggestionsDiv.html(`
+                        <a href="#" class="list-group-item list-group-item-action text-muted" id="searchAllBtn">
+                            <i class="fas fa-search me-2"></i> 搜索 "${keyword}"
+                        </a>
+                    `).show();
+                }
+            },
+            error: function() {
+                $('#searchSuggestions').hide();
+            }
+        });
+    }, 500);
+});
+
+// 点击建议项
+$(document).on('click', '.suggestion-item', function(e) {
+    e.preventDefault();
+    const text = $(this).text().trim();
+    if ($(this).attr('id') === 'searchAllBtn') {
+        $('#searchInput').val($('#searchInput').val().trim());
+    } else {
+        const cleanText = text.replace(/^[^\u4e00-\u9fa5a-zA-Z0-9]+/, '').trim();
+        $('#searchInput').val(cleanText);
+    }
+    $('#searchSuggestions').hide();
+    $('#searchForm').submit();
+});
+
+// 点击搜索按钮时提交
+$('#searchForm').on('submit', function(e) {
+    const keyword = $('#searchInput').val().trim();
+    if (!keyword) {
+        e.preventDefault();
+        return;
+    }
+    $('#searchSuggestions').hide();
+});
+
+// 点击其他地方隐藏建议
+$(document).click(function(e) {
+    if (!$(e.target).closest('.search-box-wrapper').length) {
+        $('#searchSuggestions').hide();
+    }
+});
+
+// 键盘事件：上下键选择
+$('#searchInput').on('keydown', function(e) {
+    const items = $('.suggestion-item');
+    if (items.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+        updateSuggestionHighlight(items);
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        selectedIndex = Math.max(selectedIndex - 1, -1);
+        updateSuggestionHighlight(items);
+    } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (selectedIndex >= 0 && selectedIndex < items.length) {
+            items[selectedIndex].click();
+        } else {
+            $('#searchForm').submit();
+        }
+    }
+});
+
+function updateSuggestionHighlight(items) {
+    items.removeClass('active');
+    if (selectedIndex >= 0) {
+        $(items[selectedIndex]).addClass('active');
+        const container = $('#searchSuggestions');
+        const item = $(items[selectedIndex]);
+        const containerHeight = container.height();
+        const itemTop = item.position().top;
+        if (itemTop > containerHeight - 50) {
+            container.scrollTop(container.scrollTop() + itemTop - containerHeight + 50);
+        } else if (itemTop < 0) {
+            container.scrollTop(container.scrollTop() + itemTop);
+        }
+    }
+}
+
+// 当用户点击搜索框时，如果有历史输入，显示建议
+$('#searchInput').on('focus', function() {
+    const keyword = $(this).val().trim();
+    if (keyword.length >= 2) {
+        $(this).trigger('input');
+    }
+});
+
+// ============ 原有功能 ============
+
+$(document).ready(function() {
+    // 检查用户收藏状态
+    {% if user.is_authenticated %}
+    $.ajax({
+        url: '/get_favorites/',
+        method: 'GET',
+        success: function(response) {
+            if (response.status === 'success') {
+                response.favorites.forEach(function(bookId) {
+                    $('.favorite-btn[data-book-id="' + bookId + '"]').each(function() {
+                        $(this).addClass('liked');
+                        $(this).find('i').removeClass('far').addClass('fas');
+                    });
+                });
+            }
+        },
+        error: function() {
+            console.log('获取收藏状态失败');
+        }
+    });
+    {% endif %}
+});
+
+// 收藏功能
+function toggleFavorite(bookId, element) {
+    {% if not user.is_authenticated %}
+    showMessage('请先登录才能收藏', 'warning');
+    window.location.href = '/login/?next=' + window.location.pathname;
+    return;
+    {% endif %}
+
+    $.ajax({
+        url: '/toggle_favorite/',
+        method: 'POST',
+        data: {
+            book_id: bookId,
+            csrfmiddlewaretoken: document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        success: function(response) {
+            if (response.status === 'success') {
+                if (response.action === 'added') {
+                    element.addClass('liked');
+                    element.find('i').removeClass('far').addClass('fas');
+                    showMessage('❤️ 已收藏', 'success');
+                } else {
+                    element.removeClass('liked');
+                    element.find('i').removeClass('fas').addClass('far');
+                    showMessage('已取消收藏', 'info');
+                }
+            }
+        },
+        error: function(xhr) {
+            if (xhr.status === 403) {
+                showMessage('请先登录', 'warning');
+            } else {
+                showMessage('操作失败，请重试', 'danger');
+            }
+        }
+    });
+}
+
+// 加入购物车
+function addToCart(bookId, num = 1) {
+    {% if not user.is_authenticated %}
+    showMessage('请先登录才能购物', 'warning');
+    window.location.href = '/login/?next=' + window.location.pathname;
+    return;
+    {% endif %}
+
+    $.ajax({
+        url: '/add_cart/',
+        method: 'GET',
+        data: { bid: bookId, num: num },
+        success: function(response) {
+            showMessage('✅ 已加入购物车', 'success');
+            // 更新购物车数量
+            const cartBadge = document.querySelector('.badge.bg-danger');
+            if (cartBadge) {
+                const current = parseInt(cartBadge.textContent) || 0;
+                cartBadge.textContent = current + 1;
+            }
+        },
+        error: function() {
+            showMessage('加入购物车失败，请重试', 'danger');
+        }
+    });
+}
+
+// Toast 消息提示
+function showMessage(message, type = 'info') {
+    const toastEl = document.getElementById('messageToast');
+    const body = document.getElementById('messageContent');
+    body.textContent = message;
+    body.className = 'toast-body text-' + type;
+    const toast = new bootstrap.Toast(toastEl, { delay: 3000 });
+    toast.show();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>我的订单</title>
+    <style>
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 8px; border: 1px solid #ddd; }
+        th { background-color: #f2f2f2; }
+        .order { margin-bottom: 20px; }
+        .order-header { background-color: #e9ecef; padding: 10px; }
+        .sale-btn { background: #ff6b6b; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <h2>我的订单</h2>
+    
+    {% if orders %}
+        {% for order in orders %}
+            <div class="order">
+                <div class="order-header">
+                    <strong>订单号：</strong>{{ order.order_no }}
+                    <span style="margin-left: 20px;">
+                        <strong>总价：</strong>¥{{ order.total_price }}
+                    </span>
+                    <span style="margin-left: 20px;">
+                        <strong>状态：</strong>{{ order.status }}
+                    </span>
+                    <span style="margin-left: 20px;">
+                        <strong>时间：</strong>{{ order.create_time }}
+                    </span>
+                    
+                    <!-- 售后按钮 -->
+                    {% if order.id not in sale_order_ids and order.status == "已完成" %}
+                        <button onclick="showSaleForm('{{ order.id }}')" class="sale-btn">申请售后</button>
+                    {% endif %}
+                </div>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="padding: 8px; text-align: left;">书籍名称</th>
+                            <th style="padding: 8px; text-align: right;">单价</th>
+                            <th style="padding: 8px; text-align: right;">数量</th>
+                            <th style="padding: 8px; text-align: right;">小计</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in order.items.all %}
+                            <tr>
+                                <td style="padding: 8px;">{{ item.book_name }}</td>
+                                <td style="padding: 8px; text-align: right;">¥{{ item.price }}</td>
+                                <td style="padding: 8px; text-align: right;">{{ item.num }}</td>
+                                <!-- 使用模型方法 -->
+                                <td style="padding: 8px; text-align: right;">¥{{ item.subtotal }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p>暂无订单</p>
+    {% endif %}
+    
+    <p><a href="{% url 'index' %}">返回首页</a></p>
+</body>
+</html>

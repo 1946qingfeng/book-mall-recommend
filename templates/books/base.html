@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}图书商城{% endblock %}</title>
+    <!-- 使用国内 CDN 加速 -->
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .navbar {
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .book-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: none;
+            border-radius: 12px;
+            overflow: hidden;
+            height: 100%;
+        }
+        .book-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+        }
+        .book-card .card-img-top {
+            height: 220px;
+            object-fit: cover;
+            background-color: #f0f0f0;
+        }
+        .book-card .card-body {
+            padding: 1rem;
+        }
+        .book-card .book-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            height: 2.4rem;
+        }
+        .book-price {
+            color: #e74c3c;
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+        .book-original-price {
+            color: #999;
+            text-decoration: line-through;
+            font-size: 0.8rem;
+            margin-left: 0.3rem;
+        }
+        .book-discount {
+            background: #ff6b6b;
+            color: white;
+            padding: 0.05rem 0.4rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+        }
+        .book-stock {
+            color: #6c757d;
+            font-size: 0.8rem;
+        }
+        .book-stock .low-stock {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+        .category-badge {
+            background: #e9ecef;
+            padding: 0.15rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            color: #495057;
+        }
+        .star-rating {
+            color: #f39c12;
+            font-size: 0.85rem;
+        }
+        .btn-add-cart {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 0.3rem 1rem;
+            border-radius: 25px;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        .btn-add-cart:hover {
+            background: #2980b9;
+            transform: scale(1.05);
+        }
+        .btn-add-cart:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .category-filter {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-bottom: 1.2rem;
+        }
+        .category-filter .btn {
+            border-radius: 25px;
+            padding: 0.2rem 1rem;
+            font-size: 0.85rem;
+        }
+        .category-filter .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+        .search-box-wrapper {
+            position: relative;
+        }
+        .search-box {
+            max-width: 350px;
+        }
+        .search-box .form-control {
+            border-radius: 25px 0 0 25px;
+            font-size: 0.9rem;
+        }
+        .search-box .btn {
+            border-radius: 0 25px 25px 0;
+        }
+
+        /* 搜索建议样式 */
+        #searchSuggestions {
+            position: absolute;
+            width: 100%;
+            z-index: 1000;
+            max-height: 300px;
+            overflow-y: auto;
+            border-radius: 0 0 10px 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+            background: white;
+            border: 1px solid #ddd;
+            border-top: none;
+        }
+        #searchSuggestions .list-group-item {
+            border: none;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            padding: 10px 15px;
+            transition: background 0.2s;
+        }
+        #searchSuggestions .list-group-item:hover,
+        #searchSuggestions .list-group-item.active {
+            background: #f0f7ff;
+            color: #0066cc;
+        }
+        #searchSuggestions .list-group-item:last-child {
+            border-bottom: none;
+        }
+        #searchSuggestions .list-group-item i {
+            width: 20px;
+            text-align: center;
+        }
+
+        .flash-sale-tag {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #e74c3c;
+            color: white;
+            padding: 0.1rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            z-index: 10;
+        }
+        .favorite-btn {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            z-index: 10;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .favorite-btn:hover {
+            transform: scale(1.1);
+        }
+        .favorite-btn.liked {
+            color: #e74c3c;
+        }
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+
+        /* 算法展示导航高亮 */
+        .nav-link-algorithm {
+            color: #ffd700 !important;
+            font-weight: 600;
+        }
+        .nav-link-algorithm:hover {
+            color: #fff !important;
+        }
+
+        @media (max-width: 768px) {
+            .book-card .card-img-top {
+                height: 160px;
+            }
+            .search-box {
+                max-width: 100%;
+                margin-top: 0.5rem;
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{% url 'index' %}">
+                <i class="fas fa-book"></i> 书购买商城
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto align-items-center">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'index' %}">
+                            <i class="fas fa-home"></i> 首页
+                        </a>
+                    </li>
+                    <!-- 算法展示入口 - 醒目金色 -->
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-algorithm" href="{% url 'algorithm_showcase' %}">
+                            <i class="fas fa-brain"></i> 算法展示
+                        </a>
+                    </li>
+                    {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'cart' %}">
+                            <i class="fas fa-shopping-cart"></i> 购物车
+                            <span class="badge bg-danger" id="cartBadge">{{ user.cart_set.count|default:0 }}</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'order_list' %}">
+                            <i class="fas fa-list"></i> 我的订单
+                        </a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+                            <i class="fas fa-user"></i> {{ user.username }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="#"><i class="fas fa-user-circle"></i> 个人中心</a></li>
+                            <li><a class="dropdown-item" href="#"><i class="fas fa-heart"></i> 我的收藏</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="{% url 'logout' %}"><i class="fas fa-sign-out-alt"></i> 退出登录</a></li>
+                        </ul>
+                    </li>
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'login' %}">
+                            <i class="fas fa-sign-in-alt"></i> 登录
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link btn btn-primary btn-sm text-white px-3" href="{% url 'register' %}">
+                            <i class="fas fa-user-plus"></i> 注册
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 消息提示 -->
+    <div class="toast-container">
+        <div id="messageToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <i class="fas fa-info-circle me-2"></i>
+                <strong class="me-auto">提示</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="messageContent"></div>
+        </div>
+    </div>
+
+    <!-- 主内容 -->
+    <div class="container py-3">
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="bg-dark text-white py-3 mt-4">
+        <div class="container text-center">
+            <p class="mb-0 small">&copy; 2026 书购买商城. All Rights Reserved.</p>
+            <small class="text-muted">结课作业 - 智能推荐系统</small>
+        </div>
+    </footer>
+
+    <!-- 使用国内 CDN -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+
+    <script>
+        // 显示消息提示
+        function showMessage(message, type = 'info') {
+            const toastEl = document.getElementById('messageToast');
+            const body = document.getElementById('messageContent');
+            body.textContent = message;
+            body.className = 'toast-body text-' + type;
+            const toast = new bootstrap.Toast(toastEl);
+            toast.show();
+        }
+
+        // 收藏功能
+        function toggleFavorite(bookId, element) {
+            {% if not user.is_authenticated %}
+            showMessage('请先登录', 'warning');
+            return;
+            {% endif %}
+
+            $.ajax({
+                url: '/toggle_favorite/',
+                method: 'POST',
+                data: {
+                    book_id: bookId,
+                    csrfmiddlewaretoken: document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                success: function(response) {
+                    if (response.status === 'success') {
+                        if (response.action === 'added') {
+                            element.addClass('liked');
+                            element.find('i').removeClass('far').addClass('fas');
+                            showMessage('❤️ 已收藏', 'success');
+                        } else {
+                            element.removeClass('liked');
+                            element.find('i').removeClass('fas').addClass('far');
+                            showMessage('已取消收藏', 'info');
+                        }
+                    }
+                }
+            });
+        }
+
+        // 加入购物车
+        function addToCart(bookId, num = 1) {
+            {% if not user.is_authenticated %}
+            showMessage('请先登录', 'warning');
+            return;
+            {% endif %}
+
+            $.ajax({
+                url: '/add_cart/',
+                method: 'GET',
+                data: { bid: bookId, num: num },
+                success: function() {
+                    showMessage('✅ 已加入购物车', 'success');
+                    const badge = document.getElementById('cartBadge');
+                    if (badge) {
+                        badge.textContent = parseInt(badge.textContent || 0) + 1;
+                    }
+                }
+            });
+        }
+
+        // 搜索建议 - 全局函数
+        let searchTimeout;
+        let selectedIndex = -1;
+
+        $(document).ready(function() {
+            // 搜索建议功能
+            const searchInput = $('#searchInput');
+            const suggestionsDiv = $('#searchSuggestions');
+
+            if (searchInput.length) {
+                searchInput.on('input', function() {
+                    const keyword = $(this).val().trim();
+
+                    clearTimeout(searchTimeout);
+
+                    if (keyword.length < 2) {
+                        suggestionsDiv.hide();
+                        return;
+                    }
+
+                    searchTimeout = setTimeout(function() {
+                        $.ajax({
+                            url: '/search_suggestions/',
+                            method: 'GET',
+                            data: { keyword: keyword },
+                            success: function(response) {
+                                const suggestions = response.suggestions || [];
+                                if (suggestions.length > 0) {
+                                    let html = suggestions.map(function(s) {
+                                        return `<a href="#" class="list-group-item list-group-item-action suggestion-item">
+                                                    <i class="fas fa-search text-muted me-2"></i> ${s}
+                                                </a>`;
+                                    }).join('');
+
+                                    html += `<a href="#" class="list-group-item list-group-item-action suggestion-item text-primary" id="searchAllBtn">
+                                                <i class="fas fa-arrow-right me-2"></i> 搜索全部 "${keyword}"
+                                            </a>`;
+
+                                    suggestionsDiv.html(html).show();
+                                } else {
+                                    suggestionsDiv.html(`
+                                        <a href="#" class="list-group-item list-group-item-action text-muted" id="searchAllBtn">
+                                            <i class="fas fa-search me-2"></i> 搜索 "${keyword}"
+                                        </a>
+                                    `).show();
+                                }
+                            },
+                            error: function() {
+                                suggestionsDiv.hide();
+                            }
+                        });
+                    }, 500);
+                });
+
+                // 点击建议项
+                $(document).on('click', '.suggestion-item', function(e) {
+                    e.preventDefault();
+                    const text = $(this).text().trim();
+                    if ($(this).attr('id') === 'searchAllBtn') {
+                        searchInput.val(searchInput.val().trim());
+                    } else {
+                        const cleanText = text.replace(/^[^\u4e00-\u9fa5a-zA-Z0-9]+/, '').trim();
+                        searchInput.val(cleanText);
+                    }
+                    suggestionsDiv.hide();
+                    $('#searchForm').submit();
+                });
+
+                // 点击搜索按钮时提交
+                $('#searchForm').on('submit', function(e) {
+                    const keyword = searchInput.val().trim();
+                    if (!keyword) {
+                        e.preventDefault();
+                        return;
+                    }
+                    suggestionsDiv.hide();
+                });
+
+                // 点击其他地方隐藏建议
+                $(document).click(function(e) {
+                    if (!$(e.target).closest('.search-box-wrapper').length) {
+                        suggestionsDiv.hide();
+                    }
+                });
+
+                // 键盘事件：上下键选择
+                searchInput.on('keydown', function(e) {
+                    const items = $('.suggestion-item');
+                    if (items.length === 0) return;
+
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+                        updateSuggestionHighlight(items);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        selectedIndex = Math.max(selectedIndex - 1, -1);
+                        updateSuggestionHighlight(items);
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (selectedIndex >= 0 && selectedIndex < items.length) {
+                            items[selectedIndex].click();
+                        } else {
+                            $('#searchForm').submit();
+                        }
+                    }
+                });
+
+                function updateSuggestionHighlight(items) {
+                    items.removeClass('active');
+                    if (selectedIndex >= 0) {
+                        $(items[selectedIndex]).addClass('active');
+                        const container = suggestionsDiv;
+                        const item = $(items[selectedIndex]);
+                        const containerHeight = container.height();
+                        const itemTop = item.position().top;
+                        if (itemTop > containerHeight - 50) {
+                            container.scrollTop(container.scrollTop() + itemTop - containerHeight + 50);
+                        } else if (itemTop < 0) {
+                            container.scrollTop(container.scrollTop() + itemTop);
+                        }
+                    }
+                }
+
+                // 点击搜索框时触发建议
+                searchInput.on('focus', function() {
+                    const keyword = $(this).val().trim();
+                    if (keyword.length >= 2) {
+                        $(this).trigger('input');
+                    }
+                });
+            }
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

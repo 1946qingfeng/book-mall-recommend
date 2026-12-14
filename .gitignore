@@ -1,0 +1,11 @@
+.idea/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.pytest_cache/
+*.sqlite3
+media/
+config.json
+
+23460133梁赢升.docx

@@ -1,0 +1,33 @@
+{% extends 'books/base.html' %}
+
+{% block title %}用户注册{% endblock %}
+
+{% block content %}
+<div style="width:450px;margin:50px auto;padding:30px;border:1px solid #eee;border-radius:8px;">
+    <h2 style="text-align:center;margin-bottom:25px;">用户注册</h2>
+    {% if form.errors %}
+    <p style="color:red;text-align:center;">{{ form.errors.as_text }}</p>
+    {% endif %}
+    <form method="post">
+        {% csrf_token %}
+        <div style="margin-bottom:15px;">
+            <label>用户名</label>
+            {{ form.username }}
+        </div>
+        <div style="margin-bottom:15px;">
+            <label>手机号</label>
+            {{ form.phone }}
+        </div>
+        <div style="margin-bottom:15px;">
+            <label>密码</label>
+            {{ form.password }}
+        </div>
+        <div style="margin-bottom:20px;">
+            <label>确认密码</label>
+            {{ form.repwd }}
+        </div>
+        <button type="submit" style="width:100%;padding:12px;">完成注册</button>
+    </form>
+    <p style="text-align:center;margin-top:15px;">已有账号？<a href="{% url 'login' %}">去登录</a></p>
+</div>
+{% endblock %}
